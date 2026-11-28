@@ -20,13 +20,15 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
   const [headerText, setHeaderText] = useState(campaign.botConfig?.headerText || "Chat with us");
   const [teaserText, setTeaserText] = useState(campaign.botConfig?.teaserText || "Hello 👋 How can I help you?");
   const [bubbleIcon, setBubbleIcon] = useState(campaign.botConfig?.bubbleIcon || "");
+  const [launcherStyle, setLauncherStyle] = useState(campaign.botConfig?.launcherStyle || "icon");
+  const [launcherText, setLauncherText] = useState(campaign.botConfig?.launcherText || "Chat with AI");
   const [logo, setLogo] = useState(campaign.botConfig?.logo || "");
   const [position, setPosition] = useState(campaign.botConfig?.position || "bottom-right");
 
   async function handleSave() {
     const toastId = toast.show("Saving changes...", "loading");
 
-    const branding = { theme, headerText, teaserText, bubbleIcon, logo, position };
+    const branding = { theme, headerText, teaserText, bubbleIcon, logo, position, launcherStyle, launcherText };
     const cleanTraining = {
       ...training,
       quickReplies: (training.quickReplies || []).map((q) => q.trim()).filter(Boolean),
@@ -150,6 +152,45 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
               <option value="bottom-left">Bottom left</option>
             </select>
           </label>
+
+          <div className="sm:col-span-2">
+            <span className="text-sm text-gray-700">Chat button style</span>
+            <div className="grid grid-cols-3 gap-2 mt-2">
+              {([
+                ["icon", "Icon only"],
+                ["icon-text", "Icon + text"],
+                ["text", "Text only"],
+              ] as const).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setLauncherStyle(v)}
+                  className={`flex flex-col items-center gap-2 p-3 rounded-xl border text-xs font-medium ${
+                    launcherStyle === v ? "border-brand-500 bg-brand-50 text-brand-800" : "border-gray-200 text-gray-600"
+                  }`}
+                >
+                  <span
+                    className={`inline-flex items-center justify-center gap-1.5 text-white font-bold text-[11px] ${
+                      v === "icon" ? "w-9 h-9 rounded-full" : "h-8 px-3 rounded-full"
+                    }`}
+                    style={{ background: theme }}
+                  >
+                    {v !== "text" && <span>💬</span>}
+                    {v !== "icon" && <span className="truncate max-w-[90px]">{launcherText || "Chat"}</span>}
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {launcherStyle !== "icon" && (
+              <input
+                value={launcherText}
+                onChange={(e) => setLauncherText(e.target.value)}
+                placeholder="Chat with AI"
+                className="block w-full mt-2 px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+              />
+            )}
+          </div>
 
           <ImagePicker
             label="Chat bubble icon"
