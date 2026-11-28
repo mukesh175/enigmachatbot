@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, { params }: { params: { pin: string
   const pin = String(params.pin || "").trim();
   if (!/^\d{6}$/.test(pin)) return corsJson({ error: "Invalid pincode" }, { status: 400 });
   try {
-    const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+    const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`, { signal: AbortSignal.timeout(4000) });
     const data = await res.json();
     const po = data?.[0]?.PostOffice?.[0];
     if (!po) return corsJson({ pincode: pin, found: false });

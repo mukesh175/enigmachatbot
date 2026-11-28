@@ -301,15 +301,24 @@
       if (finished) return;
       var pin = inp.value.replace(/\D/g, "");
       if (pin.length !== 6) { inp.style.borderColor = "#e11d48"; return; }
-      fetch(API_BASE + "/api/chat/pincode/" + pin)
+      // Accept the pincode right away; the city/state lookup is best-effort
+      // and capped at 5s so a slow postal API can never block the visitor.
+      finished = true;
+      box.querySelectorAll("input,button").forEach(function (el) { el.disabled = true; });
+      box.style.opacity = 0.6;
+      var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+      fetch(API_BASE + "/api/chat/pincode/" + pin, ctrl ? { signal: ctrl.signal } : undefined)
         .then(function (r) { return r.json(); })
         .catch(function () { return { pincode: pin }; })
         .then(function (loc) {
+          clearTimeout(timer);
+          loc = loc || {};
           var label = [loc.city, loc.state].filter(Boolean).join(", ");
           addVisitorBubble(pin + (label ? " · " + label : ""));
-          logAnswer({ location: { pincode: pin, area: loc.area, city: loc.city, state: loc.state } });
-          if (loc.city) addBotBubble("Great, " + loc.city + " noted ✅");
-          finish();
+          logAnswer({ location: { pincode: pin, area: loc.area || "", city: loc.city || "", state: loc.state || "" } });
+          addBotBubble(loc.city ? "Great, " + loc.city + " noted ✅" : "Thanks, noted ✅");
+          setTimeout(done, 400);
         });
     }
     box.querySelector(".go").addEventListener("click", submit);
