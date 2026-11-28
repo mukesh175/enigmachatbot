@@ -280,8 +280,16 @@
   function afterContactCaptured() {
     if (state.afterContactDone) return;
     state.afterContactDone = true;
-    if (state.collectPincode) askPincode(showProjects);
+    if (state.collectPincode) askPincode(thankThenProjects);
     else showProjects();
+  }
+
+  // After the address step (saved or skipped): a thank-you, then the projects.
+  function thankThenProjects() {
+    setTimeout(function () {
+      addBotBubble("Thank you! 🙏 Our team will get in touch with you shortly.");
+      setTimeout(showProjects, 600);
+    }, 400);
   }
 
   function askPincode(done) {
