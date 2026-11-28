@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import FlowBuilder from "./flow-builder";
+import AiTraining, { Training } from "./ai-training";
 import { Trash2, Image as ImageIcon, X } from "lucide-react";
 import { useToast } from "@/lib/toast";
 
@@ -10,11 +11,12 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
   const router = useRouter();
   const toast = useToast();
   const [status, setStatus] = useState(campaign.status);
-  const [mode, setMode] = useState<"ai" | "custom">(campaign.botConfig?.mode || "custom");
+  const [mode, setMode] = useState<"ai" | "custom" | "hybrid">(campaign.botConfig?.mode || "custom");
+  const [training, setTraining] = useState<Training>(campaign.botConfig?.training || {});
   const [goal, setGoal] = useState(campaign.botConfig?.goal || "");
   const [tone, setTone] = useState(campaign.botConfig?.tone || "friendly, concise, helpful");
   const [flow, setFlow] = useState(campaign.botConfig?.flow || []);
-  const [theme, setTheme] = useState(campaign.botConfig?.theme || "#ed5e4e");
+  const [theme, setTheme] = useState(campaign.botConfig?.theme || "#1b1a55");
   const [headerText, setHeaderText] = useState(campaign.botConfig?.headerText || "Chat with us");
   const [teaserText, setTeaserText] = useState(campaign.botConfig?.teaserText || "Hello 👋 How can I help you?");
   const [bubbleIcon, setBubbleIcon] = useState(campaign.botConfig?.bubbleIcon || "");
@@ -25,10 +27,20 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
     const toastId = toast.show("Saving changes...", "loading");
 
     const branding = { theme, headerText, teaserText, bubbleIcon, logo, position };
-    const botConfig =
-      mode === "ai"
-        ? { ...campaign.botConfig, mode, goal, tone, flow: [], ...branding }
-        : { ...campaign.botConfig, mode, flow, ...branding };
+    const cleanTraining = {
+      ...training,
+      quickReplies: (training.quickReplies || []).map((q) => q.trim()).filter(Boolean),
+    };
+    // Flow is kept for "custom" and "hybrid"; AI settings are kept for "ai" and "hybrid".
+    const botConfig = {
+      ...campaign.botConfig,
+      mode,
+      goal,
+      tone,
+      training: cleanTraining,
+      flow: mode === "ai" ? [] : flow,
+      ...branding,
+    };
 
     const res = await fetch(`/api/campaigns/${campaign.id}`, {
       method: "PATCH",
@@ -159,57 +171,41 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-card p-5">
-        <label className="text-sm font-medium text-gray-700 block mb-3">Conversation mode</label>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setMode("ai")}
-            className={`flex-1 text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
-              mode === "ai" ? "border-brand-400 bg-brand-50 text-brand-700" : "border-gray-200 text-gray-600"
-            }`}
-          >
-            <span className="font-medium block">✨ AI-based</span>
-            <span className="text-xs text-gray-500">Free-form conversation</span>
-          </button>
-          <button
-            onClick={() => setMode("custom")}
-            className={`flex-1 text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
-              mode === "custom" ? "border-brand-400 bg-brand-50 text-brand-700" : "border-gray-200 text-gray-600"
-            }`}
-          >
-            <span className="font-medium block">☑️ Custom flow</span>
-            <span className="text-xs text-gray-500">Guided step-by-step</span>
-          </button>
+        <p className="text-[11px] font-bold tracking-[0.18em] text-accent uppercase">Reply mode</p>
+        <h3 className="text-lg font-extrabold text-brand-800 tracking-tight mb-3">How should the bot reply?</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {([
+            { id: "ai", title: "✨ AI reply", desc: "Free-form chat. AI answers anything using your training." },
+            { id: "custom", title: "☑️ Custom flow", desc: "Guided step-by-step buttons you design." },
+            { id: "hybrid", title: "🔀 Both (Hybrid)", desc: "Starts with your flow, then AI answers any typed question." },
+          ] as const).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setMode(m.id)}
+              className={`text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
+                mode === m.id ? "border-brand-700 bg-brand-50 text-brand-800 ring-2 ring-brand-200" : "border-gray-200 text-gray-600 hover:border-brand-300"
+              }`}
+            >
+              <span className="font-bold block">{m.title}</span>
+              <span className="text-xs text-gray-500">{m.desc}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {mode === "ai" ? (
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-card p-5 flex flex-col gap-3">
-          <label className="text-sm text-gray-700">
-            Bot goal
-            <textarea
-              value={goal}
-              onChange={(e) => setGoal(e.target.value)}
-              rows={3}
-              className="block w-full mt-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
-            />
-          </label>
-          <label className="text-sm text-gray-700">
-            Tone
-            <input
-              value={tone}
-              onChange={(e) => setTone(e.target.value)}
-              className="block w-full mt-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
-            />
-          </label>
-        </div>
-      ) : (
+      {mode !== "custom" && (
+        <AiTraining goal={goal} setGoal={setGoal} tone={tone} setTone={setTone} training={training} setTraining={setTraining} />
+      )}
+
+      {mode !== "ai" && (
         <div>
           <div className="mb-3">
-            <h3 className="font-semibold text-gray-900">Chat flow</h3>
+            <h3 className="font-extrabold text-brand-800 tracking-tight">Chat flow</h3>
             <p className="text-sm text-gray-500">
-              Build the conversation your visitors see — no code needed. Add a question, give it a few
-              tap-to-answer options, drop in an image for your campaign banner, and end with a contact step
-              to capture email + WhatsApp.
+              {mode === "hybrid"
+                ? "Visitors start with these tap-to-answer steps. At any point they can type a question and the trained AI takes over."
+                : "Build the conversation your visitors see, no code needed. Add a question, give it a few tap-to-answer options, drop in an image for your campaign banner, and end with a contact step to capture email + WhatsApp."}
             </p>
           </div>
           <FlowBuilder initialFlow={flow} onChange={setFlow} />

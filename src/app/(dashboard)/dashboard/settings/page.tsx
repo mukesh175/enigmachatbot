@@ -6,6 +6,7 @@ import { Camera, Bell, Volume2, Palette, Monitor, Download } from "lucide-react"
 import { useToast } from "@/lib/toast";
 
 const ACCENT_COLORS = [
+  { name: "Enigma Crimson", value: "#e11d48" },
   { name: "Coral", value: "#ed5e4e" },
   { name: "Indigo", value: "#2f3192" },
   { name: "Navy", value: "#1a1c5c" },
@@ -68,7 +69,7 @@ export default function SettingsPage() {
   const [soundChoice, setSoundChoice] = useState("Chime");
   const [volume, setVolume] = useState(60);
   const [desktopNotifs, setDesktopNotifs] = useState(false);
-  const [accentColor, setAccentColor] = useState("#ed5e4e");
+  const [accentColor, setAccentColor] = useState("#e11d48");
   const [fontFamily, setFontFamily] = useState(FONT_OPTIONS[0].stack);
   const [uploading, setUploading] = useState(false);
 
@@ -85,7 +86,7 @@ export default function SettingsPage() {
     setSoundChoice(localStorage.getItem("leadbot_sound_choice") || "Chime");
     setVolume(Number(localStorage.getItem("leadbot_sound_volume") || 60));
     setDesktopNotifs(localStorage.getItem("leadbot_desktop_notifs") === "on");
-    setAccentColor(localStorage.getItem("leadbot_accent_color") || "#ed5e4e");
+    setAccentColor(localStorage.getItem("leadbot_accent_color") || "#e11d48");
     setFontFamily(localStorage.getItem("leadbot_font_family") || FONT_OPTIONS[0].stack);
   }, []);
 

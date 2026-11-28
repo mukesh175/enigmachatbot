@@ -17,17 +17,19 @@ module.exports = {
           900: "#0f1140",
         },
         accent: {
-          DEFAULT: "#ed5e4e",
-          light: "rgba(237,94,78,0.14)",
+          DEFAULT: "#e11d48",
+          light: "rgba(225,29,72,0.12)",
         },
+        cream: "#f1eee6",
+        navy: "#1b1a55",
         surface: {
-          DEFAULT: "#1a1c5c",
-          panel: "#22245e",
-          border: "#2f3192",
+          DEFAULT: "#1b1a55",
+          panel: "#24236a",
+          border: "#2c2b78",
         },
       },
       backgroundImage: {
-        "brand-gradient": "linear-gradient(135deg, #ed5e4e 0%, #ff8272 100%)",
+        "brand-gradient": "linear-gradient(135deg, #e11d48 0%, #f43f5e 100%)",
         "glow": "radial-gradient(circle at top left, rgba(47,49,146,0.28), transparent 60%)",
       },
       boxShadow: {
