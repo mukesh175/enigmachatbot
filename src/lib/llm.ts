@@ -48,27 +48,45 @@ export async function generateBotReply(opts: {
     })),
   ];
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
-      max_tokens: 300,
-      messages,
-    }),
-  });
+  const FALLBACK =
+    "Thanks for your message! Could you share your email or phone so we can follow up?";
 
-  if (!res.ok) {
-    console.error("Groq API error:", await res.text());
-    // Graceful fallback so the widget never breaks if the LLM call fails
-    return "Thanks for your message! Could you share your email or phone so we can follow up?";
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    console.error("GROQ_API_KEY is not set — AI replies are disabled. Add it to .env.local / Vercel env vars.");
+    return FALLBACK;
   }
 
-  const data = await res.json();
-  const reply = data.choices?.[0]?.message?.content?.trim();
-  return reply || "Thanks for sharing that!";
+  // Try the primary model, then a fallback model if it is unavailable/decommissioned.
+  const models = [process.env.GROQ_MODEL || "llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+
+  for (const model of models) {
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({ model, max_tokens: 300, messages }),
+      });
+
+      if (!res.ok) {
+        console.error(`Groq API error (${model}, ${res.status}):`, await res.text());
+        // Auth / rate-limit errors won't be fixed by another model
+        if (res.status === 401 || res.status === 403 || res.status === 429) break;
+        continue;
+      }
+
+      const data = await res.json();
+      const reply = data.choices?.[0]?.message?.content?.trim();
+      if (reply) return reply;
+    } catch (err) {
+      console.error(`Groq request failed (${model}):`, err);
+    }
+  }
+
+  // Graceful fallback so the widget never breaks if the LLM call fails
+  return FALLBACK;
 }
 

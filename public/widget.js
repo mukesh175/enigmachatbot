@@ -337,6 +337,7 @@
       });
       var data = await res.json();
       if (data.reply) addBotBubble(data.reply);
+      else addBotBubble("Sorry, I couldn't reply just now. Please try again.");
     } catch (e) {
       addBotBubble("Something went wrong sending that. Please try again.");
     }
