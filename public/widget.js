@@ -64,6 +64,10 @@
     ".bubble .lb-ico img{width:20px;height:20px;border-radius:50%;object-fit:cover;}",
     ".lb-pin{background:#fff;border:1px solid #ece8df;border-radius:14px;padding:12px;margin:6px 0;display:flex;flex-direction:column;gap:8px;max-width:88%;}",
     ".lb-pin p{margin:0;font-size:12px;color:#666;}",
+    ".lb-pin p span{color:#999;font-size:11px;}",
+    ".lb-pin textarea{padding:9px 10px;border:1px solid #ddd;border-radius:10px;font-size:14px;outline:none;font-family:inherit;resize:none;}",
+    ".lb-pin>input{padding:9px 10px;border:1px solid #ddd;border-radius:10px;font-size:14px;outline:none;}",
+    ".lb-pin .go{padding:10px 12px;}",
     ".lb-pin .row{display:flex;gap:6px;}",
     ".lb-pin input{flex:1;min-width:0;padding:9px 10px;border:1px solid #ddd;border-radius:10px;font-size:14px;outline:none;}",
     ".lb-pin button{border:none;border-radius:10px;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer;}",
@@ -281,51 +285,68 @@
   }
 
   function askPincode(done) {
-    var box = document.createElement("div");
+    // Current-address form. The autocomplete tokens let the visitor's own browser
+    // (Chrome / Google account, Safari / iPhone, Samsung) offer the address they
+    // saved on their device — one tap fills it, nothing is fetched without them.
+    var box = document.createElement("form");
     box.className = "lb-pin";
+    box.setAttribute("autocomplete", "on");
     box.innerHTML =
-      "<p>📍 Share your pincode so we can suggest what's near you <b>(optional)</b></p>" +
-      '<div class="row"><input inputmode="numeric" maxlength="6" placeholder="6-digit pincode" />' +
-      '<button class="go">OK</button></div>' +
-      (navigator.geolocation ? '<button class="gps">📍 Use my current location</button>' : "") +
-      '<button class="skip">Skip</button>';
+      "<p>🏠 Share your current address <b>(optional)</b><br><span>Tap a field to use the address saved on your phone</span></p>" +
+      '<textarea name="street-address" autocomplete="street-address" rows="2" placeholder="House no, street, area"></textarea>' +
+      '<div class="row"><input name="postal-code" autocomplete="postal-code" inputmode="numeric" maxlength="6" placeholder="Pincode" />' +
+      '<input name="address-level2" autocomplete="address-level2" placeholder="City" /></div>' +
+      '<input name="address-level1" autocomplete="address-level1" placeholder="State" />' +
+      '<button type="submit" class="go">Save address</button>' +
+      (navigator.geolocation ? '<button type="button" class="gps">📍 Use my current location</button>' : "") +
+      '<button type="button" class="skip">Skip</button>';
     messagesEl.appendChild(box);
     messagesEl.scrollTop = messagesEl.scrollHeight;
-    var inp = box.querySelector("input");
+    var streetEl = box.querySelector("textarea");
+    var inp = box.querySelector('[name="postal-code"]');
+    var cityEl = box.querySelector('[name="address-level2"]');
+    var stateEl = box.querySelector('[name="address-level1"]');
     var finished = false;
+    function lock() {
+      finished = true;
+      box.querySelectorAll("input,textarea,button").forEach(function (el) { el.disabled = true; });
+      box.style.opacity = 0.6;
+    }
     function finish() {
       if (finished) return;
-      finished = true;
-      box.querySelectorAll("input,button").forEach(function (el) { el.disabled = true; });
-      box.style.opacity = 0.6;
+      lock();
       setTimeout(done, 400);
     }
-    function submit() {
+    function submit(e) {
+      if (e) e.preventDefault();
       if (finished) return;
+      var street = streetEl.value.trim();
       var pin = inp.value.replace(/\D/g, "");
-      if (pin.length !== 6) { inp.style.borderColor = "#e11d48"; return; }
-      // Accept the pincode right away; the city/state lookup is best-effort
-      // and capped at 5s so a slow postal API can never block the visitor.
-      finished = true;
-      box.querySelectorAll("input,button").forEach(function (el) { el.disabled = true; });
-      box.style.opacity = 0.6;
+      if (!street && pin.length !== 6) { streetEl.style.borderColor = "#e11d48"; inp.style.borderColor = "#e11d48"; return; }
+      if (pin && pin.length !== 6) { inp.style.borderColor = "#e11d48"; return; }
+      lock();
+      // Fill missing city/state from the pincode — best-effort, capped at 5s.
       var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
-      fetch(API_BASE + "/api/chat/pincode/" + pin, ctrl ? { signal: ctrl.signal } : undefined)
-        .then(function (r) { return r.json(); })
-        .catch(function () { return { pincode: pin }; })
-        .then(function (loc) {
-          clearTimeout(timer);
-          loc = loc || {};
-          var label = [loc.city, loc.state].filter(Boolean).join(", ");
-          addVisitorBubble(pin + (label ? " · " + label : ""));
-          logAnswer({ location: { pincode: pin, area: loc.area || "", city: loc.city || "", state: loc.state || "" } });
-          addBotBubble(loc.city ? "Great, " + loc.city + " noted ✅" : "Thanks, noted ✅");
-          setTimeout(done, 400);
-        });
+      var lookup = pin
+        ? fetch(API_BASE + "/api/chat/pincode/" + pin, ctrl ? { signal: ctrl.signal } : undefined)
+            .then(function (r) { return r.json(); })
+            .catch(function () { return {}; })
+        : Promise.resolve({});
+      lookup.then(function (loc) {
+        clearTimeout(timer);
+        loc = loc || {};
+        var city = cityEl.value.trim() || loc.city || "";
+        var st = stateEl.value.trim() || loc.state || "";
+        var full = [street, city, st, pin].filter(Boolean).join(", ");
+        addVisitorBubble("🏠 " + full);
+        logAnswer({ location: { pincode: pin, area: loc.area || "", city: city, state: st, address: full, source: "form" } });
+        addBotBubble(city ? "Great, " + city + " noted ✅" : "Thanks, noted ✅");
+        setTimeout(done, 400);
+      });
     }
-    box.querySelector(".go").addEventListener("click", submit);
-    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.stopPropagation(); submit(); } });
+    box.addEventListener("submit", submit);
+    box.addEventListener("keydown", function (e) { e.stopPropagation(); });
     box.querySelector(".skip").addEventListener("click", finish);
 
     // Visitor-initiated: the browser shows its own "Allow location" prompt, so this

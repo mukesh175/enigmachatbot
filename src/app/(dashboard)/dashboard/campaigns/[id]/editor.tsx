@@ -227,7 +227,7 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-card p-5">
         <p className="text-[11px] font-bold tracking-[0.18em] text-accent uppercase">After phone number</p>
-        <h3 className="text-lg font-extrabold text-brand-800 tracking-tight mb-1">Pincode &amp; other projects</h3>
+        <h3 className="text-lg font-extrabold text-brand-800 tracking-tight mb-1">Current address &amp; other projects</h3>
         <p className="text-xs text-gray-500 mb-4">
           Once a visitor shares their number, the bot can ask for a pincode (always optional, with a Skip button — city
           and state fill in automatically) and then show your other projects as cards.
@@ -235,7 +235,7 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
 
         <label className="flex items-center gap-2 text-sm text-gray-700 mb-4">
           <input type="checkbox" checked={collectPincode} onChange={(e) => setCollectPincode(e.target.checked)} />
-          Ask for pincode (optional for the visitor)
+          Ask for current address (optional for the visitor)
         </label>
 
         <label className="text-sm text-gray-700 block mb-3">

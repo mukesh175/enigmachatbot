@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
         city: String(location.city || "").slice(0, 120),
         state: String(location.state || "").slice(0, 120),
         address: String(location.address || "").slice(0, 300),
-        locationSource: location.source === "gps" ? "gps" : "pincode",
+        locationSource: ["gps", "form"].includes(location.source) ? location.source : "pincode",
       };
       await db.insert(messages).values({
         conversationId,
