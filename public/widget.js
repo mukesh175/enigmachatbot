@@ -127,7 +127,8 @@
     /* --- Zappy-style look --- */
     ".panel{width:360px;height:560px;border-radius:22px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.28);}",
     ".header{background:linear-gradient(135deg,var(--lb-theme,#ed5e4e) 0%,color-mix(in srgb,var(--lb-theme,#ed5e4e) 55%,#000) 100%);padding:18px 16px 22px;font-size:15px;border-radius:0 0 22px 22px;}",
-    ".header img{border-radius:10px;background:#fff;padding:2px;}",
+    ".header .hLogo{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;background:#fff;padding:3px;margin-right:10px;}",
+    ".backBtn:disabled{display:none;}",
     ".backBtn,.closeBtn{background:rgba(255,255,255,.2);border-radius:50%;width:30px;height:30px;}",
     ".messages{background:#fff;padding:16px;gap:12px;}",
     ".msg{font-size:14px;padding:11px 15px;border-radius:18px;}",
@@ -607,12 +608,13 @@
       }
       if (config.logo) {
         var headerTextEl2 = panel.querySelector("#lb-header-text");
-        if (headerTextEl2 && !headerTextEl2.parentElement.querySelector("img")) {
+        var titleWrap = headerTextEl2 && headerTextEl2.parentElement;
+        if (titleWrap && !titleWrap.parentElement.querySelector(".hLogo")) {
           var logoImg = document.createElement("img");
           logoImg.src = config.logo;
-          logoImg.style.cssText =
-            "width:22px;height:22px;border-radius:6px;object-fit:cover;margin-right:6px;background:#fff;padding:2px;";
-          headerTextEl2.parentElement.insertBefore(logoImg, headerTextEl2);
+          logoImg.className = "hLogo";
+          // Logo sits to the left of the title + status, not stacked above it.
+          titleWrap.parentElement.insertBefore(logoImg, titleWrap);
         }
       }
     })
