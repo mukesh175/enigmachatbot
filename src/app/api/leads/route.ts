@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
         name: leads.name,
         email: leads.email,
         phone: leads.phone,
+        customFields: leads.customFields,
         status: leads.status,
         createdAt: leads.createdAt,
         campaignName: campaigns.name,

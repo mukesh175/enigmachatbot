@@ -62,6 +62,24 @@
     ".bubble.pill.textonly{padding:0 24px;}",
     ".bubble .lb-ico{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;}",
     ".bubble .lb-ico img{width:20px;height:20px;border-radius:50%;object-fit:cover;}",
+    ".lb-pin{background:#fff;border:1px solid #ece8df;border-radius:14px;padding:12px;margin:6px 0;display:flex;flex-direction:column;gap:8px;max-width:88%;}",
+    ".lb-pin p{margin:0;font-size:12px;color:#666;}",
+    ".lb-pin .row{display:flex;gap:6px;}",
+    ".lb-pin input{flex:1;min-width:0;padding:9px 10px;border:1px solid #ddd;border-radius:10px;font-size:14px;outline:none;}",
+    ".lb-pin button{border:none;border-radius:10px;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer;}",
+    ".lb-pin .go{background:var(--lb-theme,#ed5e4e);color:#fff;}",
+    ".lb-pin .skip{background:transparent;color:#888;padding:2px 0;align-self:flex-start;font-weight:500;text-decoration:underline;}",
+    ".lb-proj{margin:8px 0 4px;}",
+    ".lb-proj h4{margin:0 0 8px;font-size:13px;font-weight:700;color:#222;}",
+    ".lb-proj .track{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;}",
+    ".lb-proj .track::-webkit-scrollbar{height:4px;}.lb-proj .track::-webkit-scrollbar-thumb{background:#ddd;border-radius:4px;}",
+    ".lb-card{flex:0 0 150px;scroll-snap-align:start;background:#fff;border-radius:14px;overflow:hidden;text-decoration:none;color:#222;box-shadow:0 4px 14px rgba(0,0,0,.12);border:1px solid #eee;transition:transform .15s;}",
+    ".lb-card:hover{transform:translateY(-3px);}",
+    ".lb-card .im{width:100%;height:100px;background:#f1eee6 center/cover no-repeat;}",
+    ".lb-card .bd{padding:8px 10px 10px;}",
+    ".lb-card .nm{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+    ".lb-card .tg{font-size:11px;color:#777;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+    ".lb-card .vw{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:var(--lb-theme,#ed5e4e);}",
     "@keyframes lb-pulse{0%{box-shadow:0 0 0 0 rgba(237,94,78,.55);}70%{box-shadow:0 0 0 14px rgba(237,94,78,0);}100%{box-shadow:0 0 0 0 rgba(237,94,78,0);}}",
     ".teaser{position:absolute;bottom:66px;right:0;background:#fff;color:#222;padding:14px 32px 14px 16px;",
     "border-radius:16px 16px 4px 16px;box-shadow:0 6px 24px rgba(0,0,0,.2);font-size:14px;line-height:1.45;",
@@ -191,6 +209,10 @@
 
   function flowFinished(text) {
     addBotBubble(text);
+    if (state.pendingAfterContact) {
+      state.pendingAfterContact = false;
+      setTimeout(afterContactCaptured, 500);
+    }
     if (state.mode === "hybrid") {
       setTimeout(function () {
         addBotBubble("Have any other question? Just type it below 👇");
@@ -217,6 +239,80 @@
       });
       wrap.appendChild(c);
     });
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function escapeHtml(t) {
+    return String(t || "").replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // Runs once after the visitor shares a phone number: optional pincode
+  // (never required, "Skip" always works), then the brand's other projects.
+  function afterContactCaptured() {
+    if (state.afterContactDone) return;
+    state.afterContactDone = true;
+    if (state.collectPincode) askPincode(showProjects);
+    else showProjects();
+  }
+
+  function askPincode(done) {
+    var box = document.createElement("div");
+    box.className = "lb-pin";
+    box.innerHTML =
+      "<p>📍 Share your pincode so we can suggest what's near you <b>(optional)</b></p>" +
+      '<div class="row"><input inputmode="numeric" maxlength="6" placeholder="6-digit pincode" />' +
+      '<button class="go">OK</button></div><button class="skip">Skip</button>';
+    messagesEl.appendChild(box);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    var inp = box.querySelector("input");
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      box.querySelectorAll("input,button").forEach(function (el) { el.disabled = true; });
+      box.style.opacity = 0.6;
+      setTimeout(done, 400);
+    }
+    function submit() {
+      if (finished) return;
+      var pin = inp.value.replace(/\D/g, "");
+      if (pin.length !== 6) { inp.style.borderColor = "#e11d48"; return; }
+      fetch(API_BASE + "/api/chat/pincode/" + pin)
+        .then(function (r) { return r.json(); })
+        .catch(function () { return { pincode: pin }; })
+        .then(function (loc) {
+          var label = [loc.city, loc.state].filter(Boolean).join(", ");
+          addVisitorBubble(pin + (label ? " · " + label : ""));
+          logAnswer({ location: { pincode: pin, area: loc.area, city: loc.city, state: loc.state } });
+          if (loc.city) addBotBubble("Great, " + loc.city + " noted ✅");
+          finish();
+        });
+    }
+    box.querySelector(".go").addEventListener("click", submit);
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.stopPropagation(); submit(); } });
+    box.querySelector(".skip").addEventListener("click", finish);
+  }
+
+  function showProjects() {
+    var list = (state.projects || []).filter(function (p) { return p && p.name; });
+    if (!list.length) return;
+    var wrap = document.createElement("div");
+    wrap.className = "lb-proj";
+    var html = "<h4>" + escapeHtml(state.projectsTitle || "Check our other projects ✨") + '</h4><div class="track">';
+    list.forEach(function (p) {
+      var url = /^https?:\/\//i.test(p.url || "") ? p.url : "#";
+      var img = /^(https?:|data:image\/)/i.test(p.image || "") ? p.image : "";
+      html +=
+        '<a class="lb-card" target="_blank" rel="noopener" href="' + escapeHtml(url) + '">' +
+        '<div class="im" style="background-image:url(&quot;' + escapeHtml(img) + '&quot;)"></div>' +
+        '<div class="bd"><div class="nm">' + escapeHtml(p.name) + "</div>" +
+        (p.tagline ? '<div class="tg">' + escapeHtml(p.tagline) + "</div>" : "") +
+        '<span class="vw">View project →</span></div></a>';
+    });
+    wrap.innerHTML = html + "</div>";
     messagesEl.appendChild(wrap);
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
@@ -277,6 +373,7 @@
         addVisitorBubble([email, whatsapp].filter(Boolean).join(" · "));
         form.querySelectorAll("input,button").forEach(function (el) { el.disabled = true; });
         logAnswer({ stepId: step.id, contact: { email: email, whatsapp: whatsapp } });
+        if (whatsapp) state.pendingAfterContact = true;
 
         var nextIndex = step.next ? findStepIndexById(step.next) : index + 1;
         if (nextIndex === -1 || nextIndex >= state.flow.length) {
@@ -341,6 +438,9 @@
       var hasFlow = Array.isArray(cfg.flow) && cfg.flow.length > 0;
       state.mode = cfg.mode === "ai" ? "ai" : cfg.mode === "hybrid" && hasFlow ? "hybrid" : hasFlow ? "custom" : "ai";
       state.quickReplies = (cfg.training && Array.isArray(cfg.training.quickReplies)) ? cfg.training.quickReplies.filter(Boolean) : [];
+      state.collectPincode = cfg.collectPincode !== false;
+      state.projects = Array.isArray(cfg.projects) ? cfg.projects : [];
+      state.projectsTitle = cfg.projectsTitle || "";
       if (state.mode === "hybrid") inputEl.placeholder = "Tap an option or type your question...";
 
       if (state.mode !== "ai") {
@@ -393,6 +493,7 @@
       });
       var data = await res.json();
       if (data.reply) addBotBubble(data.reply);
+      if (data.phoneCaptured) setTimeout(afterContactCaptured, 600);
       else addBotBubble("Sorry, I couldn't reply just now. Please try again.");
     } catch (e) {
       addBotBubble("Something went wrong sending that. Please try again.");

@@ -24,6 +24,15 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
   const [launcherText, setLauncherText] = useState(campaign.botConfig?.launcherText || "Chat with AI");
   const [logo, setLogo] = useState(campaign.botConfig?.logo || "");
   const [position, setPosition] = useState(campaign.botConfig?.position || "bottom-right");
+  const [collectPincode, setCollectPincode] = useState<boolean>(campaign.botConfig?.collectPincode !== false);
+  const [projectsTitle, setProjectsTitle] = useState<string>(campaign.botConfig?.projectsTitle || "Check our other projects ✨");
+  const [projects, setProjects] = useState<{ name: string; image: string; url: string; tagline?: string }[]>(
+    Array.isArray(campaign.botConfig?.projects) ? campaign.botConfig.projects : []
+  );
+
+  function updateProject(i: number, patch: Partial<{ name: string; image: string; url: string; tagline: string }>) {
+    setProjects((list) => list.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
+  }
 
   async function handleSave() {
     const toastId = toast.show("Saving changes...", "loading");
@@ -42,6 +51,11 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
       training: cleanTraining,
       flow: mode === "ai" ? [] : flow,
       ...branding,
+      collectPincode,
+      projectsTitle,
+      projects: projects
+        .map((p) => ({ ...p, name: p.name.trim(), url: p.url.trim(), tagline: (p.tagline || "").trim() }))
+        .filter((p) => p.name),
     };
 
     const res = await fetch(`/api/campaigns/${campaign.id}`, {
@@ -209,6 +223,89 @@ export default function CampaignEditor({ campaign }: { campaign: any }) {
             onClear={() => setLogo("")}
           />
         </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-card p-5">
+        <p className="text-[11px] font-bold tracking-[0.18em] text-accent uppercase">After phone number</p>
+        <h3 className="text-lg font-extrabold text-brand-800 tracking-tight mb-1">Pincode &amp; other projects</h3>
+        <p className="text-xs text-gray-500 mb-4">
+          Once a visitor shares their number, the bot can ask for a pincode (always optional, with a Skip button — city
+          and state fill in automatically) and then show your other projects as cards.
+        </p>
+
+        <label className="flex items-center gap-2 text-sm text-gray-700 mb-4">
+          <input type="checkbox" checked={collectPincode} onChange={(e) => setCollectPincode(e.target.checked)} />
+          Ask for pincode (optional for the visitor)
+        </label>
+
+        <label className="text-sm text-gray-700 block mb-3">
+          Section title
+          <input
+            value={projectsTitle}
+            onChange={(e) => setProjectsTitle(e.target.value)}
+            className="block w-full mt-1 px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+          />
+        </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {projects.map((p, i) => (
+            <div key={i} className="border border-gray-200 rounded-xl p-3 flex gap-3">
+              <label
+                htmlFor={`project-img-${i}`}
+                className="w-20 h-20 shrink-0 rounded-lg bg-gray-100 bg-cover bg-center cursor-pointer flex items-center justify-center text-gray-400"
+                style={p.image ? { backgroundImage: `url("${p.image}")` } : undefined}
+                title="Upload image"
+              >
+                {!p.image && <ImageIcon className="w-6 h-6" />}
+                <input
+                  id={`project-img-${i}`}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImageUpload(f, (url) => updateProject(i, { image: url }));
+                  }}
+                />
+              </label>
+              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                <input
+                  value={p.name}
+                  onChange={(e) => updateProject(i, { name: e.target.value })}
+                  placeholder="Project name"
+                  className="px-2 py-1.5 border border-gray-200 rounded-lg text-sm"
+                />
+                <input
+                  value={p.tagline || ""}
+                  onChange={(e) => updateProject(i, { tagline: e.target.value })}
+                  placeholder="Tagline (optional)"
+                  className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs"
+                />
+                <input
+                  value={p.url}
+                  onChange={(e) => updateProject(i, { url: e.target.value })}
+                  placeholder="https://project-link.com"
+                  className="px-2 py-1.5 border border-gray-200 rounded-lg text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setProjects((list) => list.filter((_, idx) => idx !== i))}
+                className="self-start text-gray-400 hover:text-red-500"
+                title="Remove project"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setProjects((list) => [...list, { name: "", image: "", url: "", tagline: "" }])}
+          className="mt-3 text-sm font-semibold text-brand-700 hover:text-brand-900"
+        >
+          + Add project
+        </button>
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-card p-5">
