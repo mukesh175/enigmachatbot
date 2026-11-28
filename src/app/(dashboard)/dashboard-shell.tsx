@@ -60,8 +60,8 @@ function SidebarContent({
               key={item.href}
               href={item.href}
               onClick={onNavigate}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
-                active ? "bg-white/10 text-white" : "text-gray-300 hover:text-white hover:bg-white/5"
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-full text-sm font-medium transition-colors ${
+                active ? "bg-white text-navy shadow-sm" : "text-gray-300 hover:text-white hover:bg-white/5"
               }`}
             >
               <item.icon size={18} strokeWidth={1.75} />
@@ -72,8 +72,8 @@ function SidebarContent({
         <Link
           href="/dashboard/settings"
           onClick={onNavigate}
-          className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
-            pathname === "/dashboard/settings" ? "bg-white/10 text-white" : "text-gray-300 hover:text-white hover:bg-white/5"
+          className={`flex items-center gap-3 px-3 py-2.5 rounded-full text-sm font-medium transition-colors ${
+            pathname === "/dashboard/settings" ? "bg-white text-navy shadow-sm" : "text-gray-300 hover:text-white hover:bg-white/5"
           }`}
         >
           <Settings size={18} strokeWidth={1.75} />
@@ -110,7 +110,7 @@ export default function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[#f6f6fb]">
+    <div className="flex min-h-screen bg-cream">
       {/* Desktop sidebar — its own independent component instance */}
       <aside className="hidden md:flex w-64 bg-surface text-white flex-col relative overflow-hidden">
         <div className="absolute inset-0 bg-glow pointer-events-none" />
@@ -140,8 +140,8 @@ export default function DashboardShell({
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-4 sm:px-8 py-3 border-b border-surface-border bg-surface">
-          <button className="md:hidden text-white/70" onClick={() => setMobileOpen(true)}>
+        <div className="flex items-center justify-between px-4 sm:px-8 py-3 border-b border-black/5 bg-cream/80 backdrop-blur">
+          <button className="md:hidden text-navy" onClick={() => setMobileOpen(true)}>
             <Menu size={22} />
           </button>
           <div className="hidden md:block" />

@@ -58,21 +58,62 @@ export async function generateBotReply(opts: {
     "Qualify the visitor as a lead and collect their email or phone number.";
   const tone = botConfig?.tone || "friendly, concise, helpful";
   const questions: string[] = botConfig?.questions || [];
+  // "AI training" fields set by the client in the campaign editor
+  const t = botConfig?.training || {};
+  const botName: string = t.botName || "";
+  const businessInfo: string = t.businessInfo || "";
+  const faqs: { q: string; a: string }[] = Array.isArray(t.faqs) ? t.faqs.filter((f: any) => f?.q && f?.a) : [];
+  const examples: { visitor: string; reply: string }[] = Array.isArray(t.examples)
+    ? t.examples.filter((e: any) => e?.visitor && e?.reply)
+    : [];
+  const language: string = t.language || "";
+  const replyLength: string = t.replyLength || "short";
+  const rules: string = t.rules || "";
+  const ctaText: string = t.ctaText || "";
+
+  const lengthRule =
+    replyLength === "detailed"
+      ? "Replies can be up to 5 sentences when the visitor asks for detail."
+      : replyLength === "medium"
+      ? "Keep replies to 2-4 sentences."
+      : "Keep every reply short: 1-3 sentences.";
 
   const systemPrompt = [
-    `You are a lead-generation chat assistant embedded on the landing page for "${campaignName}".`,
+    botName
+      ? `You are "${botName}", a lead-generation chat assistant embedded on the landing page for "${campaignName}".`
+      : `You are a lead-generation chat assistant embedded on the landing page for "${campaignName}".`,
     `Your goal: ${goal}`,
     `Tone: ${tone}.`,
+    language
+      ? `Language: ${language}. If the visitor writes in another language, reply in the visitor's language.`
+      : "Reply in the same language the visitor uses (e.g. English, Hindi or Hinglish).",
+    businessInfo
+      ? `Business knowledge (only use these facts; if something isn't covered, say the team will confirm):
+${businessInfo}`
+      : "",
+    faqs.length > 0
+      ? `Approved answers to common questions:
+${faqs.map((f) => `Q: ${f.q}
+A: ${f.a}`).join(String.fromCharCode(10))}`
+      : "",
+    examples.length > 0
+      ? `Match the style of these example replies:
+${examples.map((e) => `Visitor: ${e.visitor}
+You: ${e.reply}`).join(String.fromCharCode(10))}`
+      : "",
+    rules ? `Rules you must follow:
+${rules}` : "",
     questions.length > 0
       ? `Try to naturally work these qualifying questions into the conversation (don't ask them all in one message): ${questions.join(" | ")}`
       : "",
     leadAlreadyCaptured
       ? "The visitor's contact info has already been captured — thank them and let them know someone will follow up. Keep answering any further questions helpfully."
       : "You must collect BOTH the visitor's email address AND their WhatsApp/mobile phone number before the conversation is considered complete — not just one. If they only give one, politely ask for the other before wrapping up. Don't demand both in your very first message — build a little rapport first, then ask for email and phone/WhatsApp together in one message once they show interest.",
-    "Keep every reply short: 1-3 sentences. No markdown, no headers, plain conversational text.",
+    ctaText ? `When it fits, guide the visitor toward this call to action: ${ctaText}` : "",
+    `${lengthRule} No markdown, no headers, plain conversational text. Never invent prices, offers or facts that aren't given above.`,
   ]
     .filter(Boolean)
-    .join("\n");
+    .join(String.fromCharCode(10, 10));
 
   const messages = [
     { role: "system", content: systemPrompt },

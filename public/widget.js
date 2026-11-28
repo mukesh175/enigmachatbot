@@ -31,6 +31,8 @@
     started: false,
     heartbeatInterval: null,
     flow: null,
+    mode: "custom",
+    quickReplies: [],
     stepHistory: [], // stack of step indices visited, for the back button
     currentIndex: 0,
   };
@@ -70,7 +72,12 @@
     ".wrapper.lb-left .panel{right:auto;left:0;}",
     ".header{background:var(--lb-theme,#ed5e4e);color:#fff;padding:14px 12px;font-size:14px;font-weight:600;",
     "display:flex;align-items:center;gap:8px;}",
-    ".header span{flex:1;}",
+    ".header .hTitle{flex:1;display:flex;flex-direction:column;line-height:1.2;}",
+    ".hStatus{font-size:11px;font-weight:500;opacity:.85;display:flex;align-items:center;gap:5px;margin-top:2px;}",
+    ".hStatus i{width:7px;height:7px;border-radius:50%;background:#34d399;display:inline-block;}",
+    ".chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}",
+    ".chip{background:#fff;border:1px solid #e5e3ee;color:#1b1a55;padding:7px 12px;border-radius:999px;font-size:12px;cursor:pointer;font-weight:500;}",
+    ".chip:hover{border-color:var(--lb-theme,#ed5e4e);color:var(--lb-theme,#ed5e4e);}",
     ".backBtn,.closeBtn{background:rgba(255,255,255,.18);border:none;color:#fff;width:26px;height:26px;",
     "border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;",
     "flex-shrink:0;}",
@@ -116,11 +123,11 @@
   var panel = document.createElement("div");
   panel.className = "panel";
   panel.innerHTML =
-    '<div class="header"><button class="backBtn" id="lb-back" disabled>&#8592;</button><span id="lb-header-text">Chat with us</span><button class="closeBtn" id="lb-close">&times;</button></div>' +
+    '<div class="header"><button class="backBtn" id="lb-back" disabled>&#8592;</button><span class="hTitle"><b id="lb-header-text">Chat with us</b><small class="hStatus"><i></i>Online · replies instantly</small></span><button class="closeBtn" id="lb-close">&times;</button></div>' +
     '<div class="messages" id="lb-messages"></div>' +
     '<div class="inputRow" id="lb-inputRow">' +
     '<input id="lb-input" type="text" placeholder="Type a message..." />' +
-    '<button id="lb-send">Send</button>' +
+    '<button id="lb-send">&#10148;</button>' +
     "</div>";
   wrapper.appendChild(panel);
 
@@ -172,6 +179,42 @@
     return -1;
   }
 
+  function hideInputUnlessHybrid() {
+    inputRow.style.display = state.mode === "hybrid" ? "flex" : "none";
+  }
+
+  function flowFinished(text) {
+    addBotBubble(text);
+    if (state.mode === "hybrid") {
+      setTimeout(function () {
+        addBotBubble("Have any other question? Just type it below 👇");
+        inputRow.style.display = "flex";
+        renderQuickReplies();
+      }, 500);
+    }
+  }
+
+  function renderQuickReplies() {
+    if (!state.quickReplies.length) return;
+    var old = messagesEl.querySelector(".chips");
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.className = "chips";
+    state.quickReplies.forEach(function (q) {
+      var c = document.createElement("button");
+      c.className = "chip";
+      c.textContent = q;
+      c.addEventListener("click", function () {
+        wrap.remove();
+        inputEl.value = q;
+        sendFreeformMessage();
+      });
+      wrap.appendChild(c);
+    });
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
   function renderStep(index, addToHistory) {
     if (addToHistory !== false) state.stepHistory.push(state.currentIndex);
     state.currentIndex = index;
@@ -181,7 +224,7 @@
     if (!step) return;
 
     if (step.type === "choice") {
-      inputRow.style.display = "none";
+      hideInputUnlessHybrid();
       addBotBubble(step.message, step.image);
 
       var wrap = document.createElement("div");
@@ -198,7 +241,7 @@
           var nextId = opt.next || step.next;
           var nextIndex = nextId ? findStepIndexById(nextId) : index + 1;
           if (nextIndex === -1 || nextIndex >= state.flow.length) {
-            addBotBubble("Thanks for your answers!");
+            flowFinished("Thanks for your answers!");
           } else {
             setTimeout(function () { renderStep(nextIndex); }, 300);
           }
@@ -208,7 +251,7 @@
       messagesEl.appendChild(wrap);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     } else if (step.type === "contact") {
-      inputRow.style.display = "none";
+      hideInputUnlessHybrid();
       addBotBubble(step.message, step.image);
 
       var form = document.createElement("div");
@@ -232,7 +275,7 @@
         var nextIndex = step.next ? findStepIndexById(step.next) : index + 1;
         if (nextIndex === -1 || nextIndex >= state.flow.length) {
           setTimeout(function () {
-            addBotBubble("Thank you! Our team will reach out to you shortly.");
+            flowFinished("Thank you! Our team will reach out to you shortly.");
           }, 300);
         } else {
           setTimeout(function () { renderStep(nextIndex); }, 300);
@@ -240,7 +283,7 @@
       });
     } else {
       // plain "message" step — auto-advance
-      inputRow.style.display = "none";
+      hideInputUnlessHybrid();
       addBotBubble(step.message, step.image);
       var nextIndex = step.next ? findStepIndexById(step.next) : index + 1;
       if (nextIndex !== -1 && nextIndex < state.flow.length) {
@@ -288,13 +331,20 @@
         if (teaserTextEl) teaserTextEl.textContent = data.botConfig.teaserText;
       }
 
-      if (data.botConfig && Array.isArray(data.botConfig.flow) && data.botConfig.flow.length > 0) {
-        state.flow = data.botConfig.flow;
+      var cfg = data.botConfig || {};
+      var hasFlow = Array.isArray(cfg.flow) && cfg.flow.length > 0;
+      state.mode = cfg.mode === "ai" ? "ai" : cfg.mode === "hybrid" && hasFlow ? "hybrid" : hasFlow ? "custom" : "ai";
+      state.quickReplies = (cfg.training && Array.isArray(cfg.training.quickReplies)) ? cfg.training.quickReplies.filter(Boolean) : [];
+      if (state.mode === "hybrid") inputEl.placeholder = "Tap an option or type your question...";
+
+      if (state.mode !== "ai") {
+        state.flow = cfg.flow;
         renderStep(0, false);
       } else {
-        // Freeform fallback mode
+        // AI (freeform) mode
         inputRow.style.display = "flex";
         addBotBubble(data.greeting);
+        renderQuickReplies();
       }
 
       startHeartbeat();
