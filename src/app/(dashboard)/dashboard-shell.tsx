@@ -9,6 +9,7 @@ import {
   Users,
   BarChart3,
   UserCog,
+  MessagesSquare,
   Settings,
   Menu,
   X,
@@ -21,6 +22,7 @@ const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
+  { href: "/dashboard/conversations", label: "Conversations", icon: MessagesSquare },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/team", label: "Team", icon: UserCog },
 ];
