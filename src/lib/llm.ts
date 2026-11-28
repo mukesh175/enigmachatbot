@@ -11,6 +11,40 @@
 
 type ChatTurn = { sender: "bot" | "visitor"; content: string };
 
+// Last model that produced a reply; reused while this server instance is warm.
+let cachedModel: string | null = null;
+
+// Preference order when auto-picking from Groq's live model list.
+const PREFERRED = ["llama", "gpt-oss", "qwen", "kimi", "gemma", "mistral", "deepseek"];
+const NON_CHAT = /whisper|tts|guard|embed|vision|audio|orpheus|playai|compound/i;
+
+async function listChatModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) {
+      console.error(`Groq models list error (${res.status}):`, await res.text());
+      return [];
+    }
+    const data = await res.json();
+    const ids: string[] = (data.data || [])
+      .filter((m: any) => m.active !== false)
+      .map((m: any) => String(m.id))
+      .filter((id: string) => !NON_CHAT.test(id));
+    const rank = (id: string) => {
+      const i = PREFERRED.findIndex((p) => id.toLowerCase().includes(p));
+      return i === -1 ? PREFERRED.length : i;
+    };
+    const sorted = ids.sort((a, b) => rank(a) - rank(b));
+    console.log("Groq available chat models:", sorted.join(", "));
+    return sorted;
+  } catch (err) {
+    console.error("Groq models list failed:", err);
+    return [];
+  }
+}
+
 export async function generateBotReply(opts: {
   campaignName: string;
   botConfig: any;
@@ -57,10 +91,22 @@ export async function generateBotReply(opts: {
     return FALLBACK;
   }
 
-  // Try the primary model, then a fallback model if it is unavailable/decommissioned.
-  const models = [process.env.GROQ_MODEL || "llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+  // Groq retires models regularly, so: try the configured/last-working model,
+  // and if it is gone (404), ask Groq which models this key can use and pick one.
+  const tried = new Set<string>();
+  let queue: string[] = [cachedModel || process.env.GROQ_MODEL?.trim() || ""].filter(Boolean);
+  let discovered = false;
 
-  for (const model of models) {
+  while (true) {
+    if (queue.length === 0) {
+      if (discovered) break;
+      discovered = true;
+      queue = (await listChatModels(apiKey)).filter((m) => !tried.has(m)).slice(0, 4);
+      if (queue.length === 0) break;
+    }
+    const model = queue.shift()!;
+    if (tried.has(model)) continue;
+    tried.add(model);
     try {
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -80,7 +126,10 @@ export async function generateBotReply(opts: {
 
       const data = await res.json();
       const reply = data.choices?.[0]?.message?.content?.trim();
-      if (reply) return reply;
+      if (reply) {
+        cachedModel = model;
+        return reply;
+      }
     } catch (err) {
       console.error(`Groq request failed (${model}):`, err);
     }
