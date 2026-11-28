@@ -68,6 +68,7 @@
     ".lb-pin input{flex:1;min-width:0;padding:9px 10px;border:1px solid #ddd;border-radius:10px;font-size:14px;outline:none;}",
     ".lb-pin button{border:none;border-radius:10px;padding:0 12px;font-size:13px;font-weight:600;cursor:pointer;}",
     ".lb-pin .go{background:var(--lb-theme,#ed5e4e);color:#fff;}",
+    ".lb-pin .gps{background:#f4f1ea;color:#333;padding:9px 12px;text-align:left;}",
     ".lb-pin .skip{background:transparent;color:#888;padding:2px 0;align-self:flex-start;font-weight:500;text-decoration:underline;}",
     ".lb-proj{margin:8px 0 4px;}",
     ".lb-proj h4{margin:0 0 8px;font-size:13px;font-weight:700;color:#222;}",
@@ -285,7 +286,9 @@
     box.innerHTML =
       "<p>📍 Share your pincode so we can suggest what's near you <b>(optional)</b></p>" +
       '<div class="row"><input inputmode="numeric" maxlength="6" placeholder="6-digit pincode" />' +
-      '<button class="go">OK</button></div><button class="skip">Skip</button>';
+      '<button class="go">OK</button></div>' +
+      (navigator.geolocation ? '<button class="gps">📍 Use my current location</button>' : "") +
+      '<button class="skip">Skip</button>';
     messagesEl.appendChild(box);
     messagesEl.scrollTop = messagesEl.scrollHeight;
     var inp = box.querySelector("input");
@@ -324,6 +327,40 @@
     box.querySelector(".go").addEventListener("click", submit);
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.stopPropagation(); submit(); } });
     box.querySelector(".skip").addEventListener("click", finish);
+
+    // Visitor-initiated: the browser shows its own "Allow location" prompt, so this
+    // only ever runs with the visitor's explicit consent.
+    var gpsBtn = box.querySelector(".gps");
+    if (gpsBtn) gpsBtn.addEventListener("click", function () {
+      if (finished) return;
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = "Finding your location…";
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        if (finished) return;
+        finished = true;
+        box.querySelectorAll("input,button").forEach(function (el) { el.disabled = true; });
+        box.style.opacity = 0.6;
+        var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 7000);
+        var lat = pos.coords.latitude.toFixed(5), lng = pos.coords.longitude.toFixed(5);
+        fetch(API_BASE + "/api/chat/geocode?lat=" + lat + "&lng=" + lng, ctrl ? { signal: ctrl.signal } : undefined)
+          .then(function (r) { return r.json(); })
+          .catch(function () { return {}; })
+          .then(function (loc) {
+            clearTimeout(timer);
+            loc = loc || {};
+            var label = [loc.area, loc.city, loc.pincode].filter(Boolean).join(", ");
+            addVisitorBubble("📍 " + (label || "Location shared"));
+            logAnswer({ location: { pincode: loc.pincode || "", area: loc.area || "", city: loc.city || "", state: loc.state || "", address: loc.address || "", source: "gps" } });
+            addBotBubble(loc.city ? "Great, " + loc.city + " noted ✅" : "Thanks, noted ✅");
+            setTimeout(done, 400);
+          });
+      }, function () {
+        // Denied or unavailable — fall back to typing the pincode.
+        gpsBtn.textContent = "Location not available — please type your pincode";
+        inp.focus();
+      }, { timeout: 10000, maximumAge: 300000 });
+    });
   }
 
   function showProjects() {

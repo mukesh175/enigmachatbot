@@ -50,11 +50,13 @@ export async function POST(req: NextRequest) {
         area: String(location.area || "").slice(0, 120),
         city: String(location.city || "").slice(0, 120),
         state: String(location.state || "").slice(0, 120),
+        address: String(location.address || "").slice(0, 300),
+        locationSource: location.source === "gps" ? "gps" : "pincode",
       };
       await db.insert(messages).values({
         conversationId,
         sender: "visitor",
-        content: [loc.pincode, loc.area, loc.city, loc.state].filter(Boolean).join(", "),
+        content: loc.address || [loc.pincode, loc.area, loc.city, loc.state].filter(Boolean).join(", "),
       });
       const [existingLead] = await db.select().from(leads).where(eq(leads.conversationId, conversationId)).limit(1);
       if (existingLead) {
