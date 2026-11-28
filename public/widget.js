@@ -124,6 +124,25 @@
     ".inputRow{display:flex;border-top:1px solid #eee;}",
     ".inputRow input{flex:1;border:none;padding:12px;font-size:13px;outline:none;}",
     ".inputRow button{border:none;background:var(--lb-theme,#ed5e4e);color:#fff;padding:0 16px;cursor:pointer;font-size:13px;}",
+    /* --- Zappy-style look --- */
+    ".panel{width:360px;height:560px;border-radius:22px;background:#fff;box-shadow:0 18px 50px rgba(0,0,0,.28);}",
+    ".header{background:linear-gradient(135deg,var(--lb-theme,#ed5e4e) 0%,color-mix(in srgb,var(--lb-theme,#ed5e4e) 55%,#000) 100%);padding:18px 16px 22px;font-size:15px;border-radius:0 0 22px 22px;}",
+    ".header img{border-radius:10px;background:#fff;padding:2px;}",
+    ".backBtn,.closeBtn{background:rgba(255,255,255,.2);border-radius:50%;width:30px;height:30px;}",
+    ".messages{background:#fff;padding:16px;gap:12px;}",
+    ".msg{font-size:14px;padding:11px 15px;border-radius:18px;}",
+    ".msg.bot{background:#f5f3f0;color:#222;border-bottom-left-radius:6px;}",
+    ".msg.visitor{border-bottom-right-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.12);}",
+    ".chips{flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;}",
+    ".chips::-webkit-scrollbar{display:none;}",
+    ".chip{flex:0 0 auto;border:1px solid #e6e1da;color:#333;padding:9px 14px;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.05);}",
+    ".optionBtn{border-radius:999px;border:1px solid #e6e1da;color:#333;padding:10px 16px;}",
+    ".optionBtn:hover{border-color:var(--lb-theme,#ed5e4e);color:var(--lb-theme,#ed5e4e);background:#fff;}",
+    ".inputRow{border-top:none;margin:6px 12px 4px;background:#f5f3f0;border-radius:999px;padding:5px 5px 5px 16px;align-items:center;gap:6px;}",
+    ".inputRow input{background:transparent;padding:9px 0;font-size:14px;}",
+    ".inputRow button{width:38px;height:38px;padding:0;border-radius:50%;flex-shrink:0;font-size:15px;display:flex;align-items:center;justify-content:center;}",
+    ".lb-foot{text-align:center;font-size:11px;color:#999;padding:4px 0 10px;}",
+    "@media (max-width:420px){.panel{width:calc(100vw - 24px);height:calc(100vh - 110px);}}",
   ].join("");
   shadow.appendChild(style);
 
@@ -150,9 +169,10 @@
     '<div class="header"><button class="backBtn" id="lb-back" disabled>&#8592;</button><span class="hTitle"><b id="lb-header-text">Chat with us</b><small class="hStatus"><i></i>Online · replies instantly</small></span><button class="closeBtn" id="lb-close">&times;</button></div>' +
     '<div class="messages" id="lb-messages"></div>' +
     '<div class="inputRow" id="lb-inputRow">' +
-    '<input id="lb-input" type="text" placeholder="Type a message..." />' +
-    '<button id="lb-send">&#10148;</button>' +
-    "</div>";
+    '<input id="lb-input" type="text" placeholder="Ask anything..." />' +
+    '<button id="lb-send" aria-label="Send">&#10148;</button>' +
+    "</div>" +
+    '<div class="lb-foot">&#9889; AI powered</div>';
   wrapper.appendChild(panel);
 
   var messagesEl = panel.querySelector("#lb-messages");
@@ -493,8 +513,8 @@
       });
       var data = await res.json();
       if (data.reply) addBotBubble(data.reply);
-      if (data.phoneCaptured) setTimeout(afterContactCaptured, 600);
       else addBotBubble("Sorry, I couldn't reply just now. Please try again.");
+      if (data.phoneCaptured) setTimeout(afterContactCaptured, 600);
     } catch (e) {
       addBotBubble("Something went wrong sending that. Please try again.");
     }
