@@ -56,6 +56,12 @@
     ".bubble:hover{transform:scale(1.05);}",
     ".bubble::after{content:'';position:absolute;inset:0;border-radius:50%;",
     "box-shadow:0 0 0 0 var(--lb-theme,#ed5e4e);animation:lb-pulse 2.2s infinite;pointer-events:none;}",
+    ".bubble.pill{width:auto;height:52px;padding:0 22px 0 18px;border-radius:999px;gap:9px;font-size:15px;font-weight:700;",
+    "border:2px solid rgba(255,255,255,.85);outline:2px solid var(--lb-theme,#ed5e4e);}",
+    ".bubble.pill::after{border-radius:999px;}",
+    ".bubble.pill.textonly{padding:0 24px;}",
+    ".bubble .lb-ico{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;}",
+    ".bubble .lb-ico img{width:20px;height:20px;border-radius:50%;object-fit:cover;}",
     "@keyframes lb-pulse{0%{box-shadow:0 0 0 0 rgba(237,94,78,.55);}70%{box-shadow:0 0 0 14px rgba(237,94,78,0);}100%{box-shadow:0 0 0 0 rgba(237,94,78,0);}}",
     ".teaser{position:absolute;bottom:66px;right:0;background:#fff;color:#222;padding:14px 32px 14px 16px;",
     "border-radius:16px 16px 4px 16px;box-shadow:0 6px 24px rgba(0,0,0,.2);font-size:14px;line-height:1.45;",
@@ -439,12 +445,38 @@
         var teaserTextEl = teaser.querySelector("#lb-teaser-text");
         if (teaserTextEl) teaserTextEl.textContent = config.teaserText;
       }
-      if (config.bubbleIcon) {
+      var lStyle = config.launcherStyle || "icon";
+      var lText = config.launcherText || "Chat with us";
+      var CHAT_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+      if (lStyle === "icon") {
+        if (config.bubbleIcon) {
+          bubble.innerHTML = "";
+          var bubbleImg = document.createElement("img");
+          bubbleImg.src = config.bubbleIcon;
+          bubbleImg.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:50%;";
+          bubble.appendChild(bubbleImg);
+        }
+      } else {
+        bubble.classList.add("pill");
         bubble.innerHTML = "";
-        var bubbleImg = document.createElement("img");
-        bubbleImg.src = config.bubbleIcon;
-        bubbleImg.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:50%;";
-        bubble.appendChild(bubbleImg);
+        if (lStyle === "icon-text") {
+          var ico = document.createElement("span");
+          ico.className = "lb-ico";
+          if (config.bubbleIcon) {
+            var ii = document.createElement("img");
+            ii.src = config.bubbleIcon;
+            ico.appendChild(ii);
+          } else {
+            ico.innerHTML = CHAT_SVG;
+          }
+          bubble.appendChild(ico);
+        } else {
+          bubble.classList.add("textonly");
+        }
+        var lbl = document.createElement("span");
+        lbl.textContent = lText;
+        bubble.appendChild(lbl);
+        teaser.style.bottom = "62px";
       }
       if (config.position === "bottom-left" || config.position === "bottom-right") {
         var isLeft = config.position === "bottom-left";

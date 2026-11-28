@@ -31,6 +31,8 @@ export async function GET(_req: NextRequest, { params }: { params: { embedKey: s
       theme: config?.theme,
       headerText: config?.headerText,
       bubbleIcon: config?.bubbleIcon,
+      launcherStyle: config?.launcherStyle,
+      launcherText: config?.launcherText,
       logo: config?.logo,
       teaserText: config?.teaserText,
       position: config?.position,
