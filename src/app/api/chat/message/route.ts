@@ -21,7 +21,7 @@ const PHONE_RE = /(\+?\d[\d\s-]{8,14}\d)/;
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { conversationId, stepId, text, answerLabel, answerValue, contact } = body;
+    const { conversationId, stepId, text, answerLabel, answerValue, contact, location } = body;
 
     if (!conversationId) {
       return corsJson({ error: "conversationId is required" }, { status: 400 });
@@ -42,6 +42,29 @@ export async function POST(req: NextRequest) {
       .from(campaigns)
       .where(eq(campaigns.id, conversation.campaignId))
       .limit(1);
+
+    // --- Optional pincode/location shared by the visitor after giving contact info ---
+    if (location && typeof location === "object") {
+      const loc = {
+        pincode: String(location.pincode || "").slice(0, 10),
+        area: String(location.area || "").slice(0, 120),
+        city: String(location.city || "").slice(0, 120),
+        state: String(location.state || "").slice(0, 120),
+      };
+      await db.insert(messages).values({
+        conversationId,
+        sender: "visitor",
+        content: [loc.pincode, loc.area, loc.city, loc.state].filter(Boolean).join(", "),
+      });
+      const [existingLead] = await db.select().from(leads).where(eq(leads.conversationId, conversationId)).limit(1);
+      if (existingLead) {
+        await db
+          .update(leads)
+          .set({ customFields: { ...((existingLead.customFields as any) || {}), ...loc } })
+          .where(eq(leads.id, existingLead.id));
+      }
+      return corsJson({ ok: true });
+    }
 
     // --- Flow-based contact step: visitor submitted email/whatsapp form ---
     if (contact) {
@@ -152,7 +175,19 @@ export async function POST(req: NextRequest) {
       content: reply,
     });
 
-    return corsJson({ reply, leadCaptured: Boolean(emailMatch || phoneMatch) });
+    // phoneCaptured is true only the first time a phone number shows up, so the
+    // widget offers the optional pincode step + projects showcase once.
+    let phoneCaptured = false;
+    if (phoneMatch) {
+      const [leadNow] = await db.select().from(leads).where(eq(leads.conversationId, conversationId)).limit(1);
+      const cf = ((leadNow?.customFields as any) || {}) as Record<string, any>;
+      if (leadNow && !cf.pincodeAsked) {
+        phoneCaptured = true;
+        await db.update(leads).set({ customFields: { ...cf, pincodeAsked: true } }).where(eq(leads.id, leadNow.id));
+      }
+    }
+
+    return corsJson({ reply, leadCaptured: Boolean(emailMatch || phoneMatch), phoneCaptured });
   } catch (err) {
     console.error(err);
     return corsJson({ error: "Failed to process message" }, { status: 500 });

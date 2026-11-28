@@ -9,6 +9,7 @@ type Lead = {
   name: string | null;
   email: string | null;
   phone: string | null;
+  customFields?: { pincode?: string; city?: string; state?: string } | null;
   status: string;
   createdAt: string;
   campaignName: string;
@@ -117,6 +118,9 @@ export default function LeadsPage() {
       Name: r.name || "",
       Email: r.email || "",
       Phone: r.phone || "",
+      Pincode: r.customFields?.pincode || "",
+      City: r.customFields?.city || "",
+      State: r.customFields?.state || "",
       Campaign: r.campaignName,
       Location: [r.city, r.country].filter(Boolean).join(", "),
       "IP Address": r.ipAddress || "",
@@ -251,6 +255,11 @@ export default function LeadsPage() {
                   <td className="p-3">
                     {r.email && <div>{r.email}</div>}
                     {r.phone && <div className="text-gray-500 text-xs">{r.phone}</div>}
+                    {r.customFields?.pincode && (
+                      <div className="text-gray-400 text-xs">
+                        📍 {[r.customFields.city, r.customFields.state, r.customFields.pincode].filter(Boolean).join(", ")}
+                      </div>
+                    )}
                     {!r.email && !r.phone && "—"}
                   </td>
                   <td className="p-3">{r.campaignName}</td>
